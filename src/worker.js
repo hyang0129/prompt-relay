@@ -6,7 +6,7 @@ const KiB = 1024,
 const chunkSize = MiB;
 const minute = 60_000;
 // The return window from claim. The host prompt states the same figure (host.js).
-export const RETURN_MINUTES = 120;
+const RETURN_MINUTES = 120;
 const isHash = (value) => /^[a-f0-9]{64}$/.test(value ?? "");
 const encoder = new TextEncoder();
 const headers = {
