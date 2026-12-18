@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "prompt-relay",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-18",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.05 },
+  },
+  "durable_objects": { "bindings": [{ "name": "JOBS", "class_name": "Job" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Job"] }],
+}

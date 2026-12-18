@@ -1,0 +1,14 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+*.bundle
+*.patch
+*.pem
+*.key
+.prompt-relay/
+coverage/
+.DS_Store
+*.log
+pending.json
+.return-key

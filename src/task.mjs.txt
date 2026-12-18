@@ -1,0 +1,133 @@
+import { createHash, randomBytes } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+process.umask(0o077);
+const home = dirname(fileURLToPath(import.meta.url)),
+  repo = join(home, "checkout"),
+  state = join(home, ".return-key");
+const sha = (data) => createHash("sha256").update(data).digest("hex");
+const git = (...args) =>
+  execFileSync("git", args, {
+    cwd: home,
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 9 * 1024 ** 2,
+  });
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function endpoint(url) {
+  const u = new URL(url);
+  check(
+    (u.protocol === "https:" ||
+      (u.protocol === "http:" && u.hostname === "127.0.0.1")) &&
+      !u.username &&
+      !u.password &&
+      !u.search &&
+      !u.hash &&
+      /^\/v1\/jobs\/[a-f0-9]{32}$/.test(u.pathname),
+    "Invalid relay address",
+  );
+  return url;
+}
+async function request(url, options) {
+  const response = await fetch(url, {
+    ...options,
+    redirect: "error",
+    signal: AbortSignal.timeout(120000),
+  });
+  check(
+    response.ok,
+    "Relay rejected request (" + response.status + "). Do not repeat a claim.",
+  );
+  return response;
+}
+async function claim(url, expected) {
+  endpoint(url);
+  check(!existsSync(repo) && !existsSync(state), "Use an empty task directory");
+  const ticket = readFileSync(0, "utf8").trim();
+  check(
+    /^[0-9a-f]{64}$/.test(ticket) && /^[0-9a-f]{64}$/.test(expected),
+    "Invalid ticket or digest",
+  );
+  const key = randomBytes(32).toString("hex");
+  const response = await request(url + "/claim", {
+    method: "POST",
+    headers: { "X-Result-Key-SHA256": sha(key) },
+    body: ticket,
+  });
+  const parts = [];
+  let size = 0;
+  for await (const part of response.body) {
+    size += part.length;
+    check(size <= 32 * 1024 ** 2, "Bundle exceeds 32 MiB");
+    parts.push(part);
+  }
+  const bytes = Buffer.concat(parts, size);
+  check(sha(bytes) === expected, "Bundle digest mismatch");
+  const bundle = join(home, "source.bundle");
+  writeFileSync(bundle, bytes, { flag: "wx" });
+  try {
+    git("clone", "--quiet", "--branch", "task", bundle, "checkout");
+    git("-C", repo, "remote", "remove", "origin");
+  } finally {
+    rmSync(bundle, { force: true });
+  }
+  const base = git("-C", repo, "rev-parse", "HEAD").toString().trim();
+  writeFileSync(state, JSON.stringify({ key, base, url }), {
+    mode: 0o600,
+    flag: "wx",
+  });
+  console.log(
+    "Ready. Work in checkout/. Stage intended changes, then run node --use-env-proxy ../task.mjs submit there.",
+  );
+}
+async function submit() {
+  const { key, base, url } = JSON.parse(readFileSync(state, "utf8"));
+  endpoint(url);
+  check(
+    /^[a-f0-9]{40,64}$/.test(base) && /^[a-f0-9]{64}$/.test(key),
+    "Invalid local job state",
+  );
+  const patch = git(
+    "-C",
+    repo,
+    "diff",
+    "--cached",
+    "--binary",
+    "--full-index",
+    "--no-ext-diff",
+    "--no-textconv",
+    base,
+    "--",
+  );
+  check(
+    patch.length > 0 && patch.length <= 8 * 1024 ** 2,
+    "Stage a nonempty patch of at most 8 MiB",
+  );
+  const file = join(home, "result.patch");
+  writeFileSync(file, patch, { flag: "wx" });
+  const res = await request(url + "/result", {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + key },
+    body: patch,
+  });
+  const receipt = sha(patch);
+  check((await res.json()).receipt === receipt, "Receipt mismatch");
+  rmSync(state);
+  console.log("Patch submitted. SHA-256 " + receipt);
+}
+try {
+  const [cmd, ...args] = process.argv.slice(2);
+  if (cmd === "claim") await claim(...args);
+  else if (cmd === "submit") await submit();
+  else if (cmd === "forget") rmSync(state, { force: true });
+  else throw Error("Expected claim, submit or forget");
+} catch (error) {
+  console.error(
+    error.status !== undefined ? "Local Git operation failed" : error.message,
+  );
+  process.exitCode = 1;
+}
