@@ -103,7 +103,7 @@ export default {
       if (method === "DELETE") return await stub.cancel(owner);
       const ticketHash = req.headers.get("X-Ticket-SHA256");
       if (!isHash(ticketHash)) return fail(400);
-      if (length(req) < 1 || length(req) > 32 * MiB) return fail(413);
+      if (length(req) < 1 || length(req) > 96 * MiB) return fail(413);
       return await stub.issue(ticketHash, req.body, length(req), owner);
     } catch {
       console.error(JSON.stringify({ event: "relay.request_failed" }));

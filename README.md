@@ -111,7 +111,7 @@ This [uploads the module](https://developers.cloudflare.com/api/workers/legacy/s
 | Claim ticket | Five minutes, single use |
 | Submission | two hours from claim, one nonempty patch |
 | Host collection and publication | 24 hours after submission |
-| Compressed source / patch | 32 MiB / 8 MiB |
+| Compressed source / patch | 96 MiB / 8 MiB |
 | Unsupported exports | Submodules, symlinks and detected Git LFS pointers |
 
 The first person to redeem the prompt gets the snapshot. Read the [security and protocol notes](SECURITY.md) before handling private code. If a claim or transfer fails, check the job status first. For a lost download, cancel and issue a fresh job. A task with no changes can report that in chat and discard its key.

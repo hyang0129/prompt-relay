@@ -158,8 +158,8 @@ export function snapshot(source, ref = "HEAD") {
     run(gitDir, ["update-ref", "refs/heads/task", root], env);
     const file = join(dir, "source.bundle");
     run(gitDir, ["bundle", "create", file, "refs/heads/task"], env);
-    if (statSync(file).size > 32 * 1024 ** 2)
-      throw Error("Compressed snapshot exceeds 32 MiB.");
+    if (statSync(file).size > 96 * 1024 ** 2)
+      throw Error("Compressed snapshot exceeds 96 MiB.");
     return { repo, base, tree, bytes: readFileSync(file) };
   });
 }
