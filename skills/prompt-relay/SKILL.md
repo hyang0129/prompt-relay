@@ -10,7 +10,7 @@ Use the issuing computer for the entire host workflow. Keep employer projects an
 1. Read repository instructions, confirm the target repository and base commit, and run `~/.local/bin/prompt-relay doctor`. The installed launcher selects the local relay state and Cloud profile. Check its configuration before sending private code. If missing, follow the [installation and pairing guide](https://github.com/hyang0129/prompt-relay#install-the-host-launcher).
 2. Check the tracked files at that base. The VM and relay receive **the entire committed tree**. Uncommitted work and history stay local. Use a sanitized checkout if necessary. `--allow` only constrains returned paths. Use exact paths or directories with a trailing slash.
 3. Read any private issue on the host with the intended GitHub identity. Write a self-contained brief with acceptance criteria and checks. Leave out credentials. Use a private file outside the repository for sensitive details.
-4. Send one job. Adjust paths and flags to the task.
+4. Send one job. Adjust paths and flags to the task. If `doctor` reports a model requirement, the launcher checks workspace writes and verifies the Cloud model and effort before issuing a job. If this fails, keep the requirement in place and report the failure. The check uses a separate turn in the same fresh Cloud thread.
 
 ```sh
 relay="$HOME/.local/bin/prompt-relay"

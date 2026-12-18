@@ -285,7 +285,7 @@ export function prompt(job, ticket) {
   ].join("\n");
 }
 
-export async function issue(opts) {
+export async function issue(opts, beforeUpload) {
   const cfg = readConfig();
   check(
     opts.task?.trim() && opts.task.length < 12000,
@@ -312,6 +312,9 @@ export async function issue(opts) {
       "--module must name a specific allowed JS file.",
     );
   }
+  // Freeze the selected commit and check local policy before starting a VM.
+  // Only create the ticket and upload the bundle once the VM is ready.
+  await beforeUpload?.();
   const id = rand(16),
     ticket = rand(32);
   const job = {

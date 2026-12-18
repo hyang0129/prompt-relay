@@ -45,6 +45,22 @@ Run the installer again if paths change. Use `--state PATH` to pin a private rel
 
 For a second computer, install the same revision there and use the [pairing steps](REPLACEMENT.md#pair-or-replace-a-secondary-host). Only the primary needs a Cloudflare login to manage the relay.
 
+### Require Astra 6.3 with High reasoning
+
+Use a host with `tmux` and a Codex CLI that supports `exec --cloud --effort` and Cloud resume. The following uses a relay-only installation of the tested prerelease. Use the same trusted profile you signed in with. Keep model and reasoning overrides out of that profile when using the Cloud default.
+
+```sh
+cli="$HOME/.local/share/prompt-relay/codex-0.180.0-alpha.8"
+npm install --prefix "$cli" --no-save --ignore-scripts @openai/codex@0.180.0-alpha.8
+node scripts/install-host.js --codex "$cli/node_modules/.bin/codex" \
+  --profile "$HOME/.codex" --model gpt-6.3-astra --effort high
+~/.local/bin/prompt-relay doctor
+```
+
+`--model` requires a match with the model Cloud selects. Passing `-m` to Cloud can create a read-only job ([#1](https://github.com/hyang0129/prompt-relay/issues/1)). The launcher requests the effort separately, defaulting to High when a model is specified. Without a model requirement the existing single-turn flow uses the account defaults without verification.
+
+`doctor` checks local prerequisites. Each verified job uses one extra Cloud turn before uploading the snapshot. The launcher checks a temporary write and digest, then reads the server, model, effort and session ID from Codex’s `/status` in an isolated tmux session. The CLI’s JSON events omit these settings. If the model changes, the workspace fails the check or the status display cannot be verified, the launcher stops before creating the job. The private prompt goes to the same thread via stdin after the terminal closes. This verifies the thread settings at handoff. It cannot attest to backend routing for individual requests.
+
 ## Send a job
 
 To send directly to the configured Codex Cloud account, use the installed launcher. This requires a CLI supporting `codex exec --cloud --json`. Check the selected account and review the entire committed tree before sending.
@@ -106,13 +122,13 @@ This [uploads the module](https://developers.cloudflare.com/api/workers/legacy/s
 
 ## Limits and development
 
-| Setting | Default |
-| --- | --- |
-| Claim ticket | Five minutes, single use |
-| Submission | two hours from claim, one nonempty patch |
-| Host collection and publication | 24 hours after submission |
-| Compressed source / patch | 96 MiB / 8 MiB |
-| Unsupported exports | Submodules, symlinks and detected Git LFS pointers |
+| Setting                         | Default                                            |
+| ------------------------------- | -------------------------------------------------- |
+| Claim ticket                    | Five minutes, single use                           |
+| Submission                      | two hours from claim, one nonempty patch           |
+| Host collection and publication | 24 hours after submission                          |
+| Compressed source / patch       | 96 MiB / 8 MiB                                     |
+| Unsupported exports             | Submodules, symlinks and detected Git LFS pointers |
 
 The first person to redeem the prompt gets the snapshot. Read the [security and protocol notes](SECURITY.md) before handling private code. If a claim or transfer fails, check the job status first. For a lost download, cancel and issue a fresh job. A task with no changes can report that in chat and discard its key.
 
