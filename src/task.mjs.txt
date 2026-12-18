@@ -62,7 +62,7 @@ async function claim(url, expected) {
   let size = 0;
   for await (const part of response.body) {
     size += part.length;
-    check(size <= 32 * 1024 ** 2, "Bundle exceeds 32 MiB");
+    check(size <= 96 * 1024 ** 2, "Bundle exceeds 96 MiB");
     parts.push(part);
   }
   const bytes = Buffer.concat(parts, size);
