@@ -30,6 +30,21 @@ async function sha(value) {
   ).join("");
 }
 
+// Only digests are deployed. Each peer label identifies one job owner across key rotations.
+function issuer(digest, env) {
+  if (equal(digest, env.ADMIN_SHA256)) return "primary";
+  for (const entry of (env.RELAY_PEERS || "").split(",")) {
+    const [label, verifier] = entry.split("=");
+    if (
+      /^[a-z][a-z0-9-]{0,30}$/.test(label) &&
+      label !== "primary" &&
+      equal(digest, verifier)
+    )
+      return label;
+  }
+  return null;
+}
+
 export default {
   async fetch(req, env) {
     try {
@@ -50,15 +65,17 @@ export default {
         auth = req.headers.get("Authorization") ?? "";
       const token = /^Bearer ([a-f0-9]{64})$/.exec(auth)?.[1];
       if (!route && url.pathname !== "/v1/health") return fail(404);
+      let owner;
       if (route?.[2] === "claim") {
         if (method !== "POST") return fail(405);
       } else if (route?.[2] === "result" && method === "PUT") {
         if (!token) return fail();
       } else {
-        if (!token || !equal(await sha(token), env.ADMIN_SHA256)) return fail();
+        owner = token && issuer(await sha(token), env);
+        if (!owner) return fail();
         if (!route)
           return method === "GET"
-            ? json({ protocol: 1, helper: await sha(helper) })
+            ? json({ protocol: 1, helper: await sha(helper), owner })
             : fail(405);
         if (
           route[2]
@@ -76,16 +93,16 @@ export default {
         return await stub.claim(await sha(ticket), key);
       }
       if (route[2] === "result") {
-        if (method === "GET") return await stub.download();
+        if (method === "GET") return await stub.download(owner);
         if (length(req) < 1 || length(req) > 8 * MiB) return fail(413);
         return await stub.submit(await sha(token), req.body, length(req));
       }
-      if (method === "GET") return await stub.status();
-      if (method === "DELETE") return await stub.cancel();
+      if (method === "GET") return await stub.status(owner);
+      if (method === "DELETE") return await stub.cancel(owner);
       const ticketHash = req.headers.get("X-Ticket-SHA256");
       if (!isHash(ticketHash)) return fail(400);
       if (length(req) < 1 || length(req) > 32 * MiB) return fail(413);
-      return await stub.issue(ticketHash, req.body, length(req));
+      return await stub.issue(ticketHash, req.body, length(req), owner);
     } catch {
       console.error(JSON.stringify({ event: "relay.request_failed" }));
       return fail(500);
@@ -133,16 +150,20 @@ export class Job extends DurableObject {
   valid(job, state) {
     return job?.state === state && Date.now() < job.until;
   }
-  status() {
+  owns(job, owner) {
+    return (job?.owner ?? "primary") === owner;
+  }
+  status(owner) {
     const job = this.read();
     if (!job || job.until <= Date.now()) return fail(410);
+    if (!this.owns(job, owner)) return fail();
     return json({ state: job.state, until: job.until, receipt: job.receipt });
   }
-  async issue(ticket, source, size) {
+  async issue(ticket, source, size, owner) {
     this.initialize();
     if (this.read()) return fail(409);
     const until = Date.now() + 5 * minute;
-    this.save({ state: "uploading", until });
+    this.save({ state: "uploading", until, owner });
     await this.ctx.storage.setAlarm(until);
     let n = 0,
       used = 0,
@@ -178,14 +199,19 @@ export class Job extends DurableObject {
         n++,
         buffer.buffer.slice(0, used),
       );
-    this.save({ state: "issued", ticket, until, size, parts: n });
-    return this.status();
+    this.save({ state: "issued", ticket, until, size, parts: n, owner });
+    return this.status(owner);
   }
   claim(ticket, key) {
     const job = this.read();
     if (!this.valid(job, "issued") || !equal(ticket, job.ticket)) return fail();
     // No await between the check and the write. A failed download needs a new job.
-    this.save({ state: "claimed", key, until: Date.now() + 45 * minute });
+    this.save({
+      state: "claimed",
+      owner: job.owner,
+      key,
+      until: Date.now() + 45 * minute,
+    });
     return this.stream("source", job.parts);
   }
   stream(kind, count) {
@@ -232,6 +258,7 @@ export class Job extends DurableObject {
           );
         this.save({
           state: "submitted",
+          owner: this.read().owner,
           receipt,
           parts,
           until: Date.now() + 24 * 60 * minute,
@@ -242,12 +269,16 @@ export class Job extends DurableObject {
       this.accepting = false;
     }
   }
-  download() {
+  download(owner) {
     const job = this.read();
     if (!this.valid(job, "submitted")) return fail(409);
+    if (!this.owns(job, owner)) return fail();
     return this.stream("result", job.parts);
   }
-  async cancel() {
+  async cancel(owner) {
+    const job = this.read();
+    if (!job) return fail(410);
+    if (!this.owns(job, owner)) return fail();
     // Invalidate the grant before yielding to cleanup.
     if (this.read()) this.sql.exec("DELETE FROM meta");
     await this.ctx.storage.deleteAll();

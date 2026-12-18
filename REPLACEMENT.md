@@ -8,7 +8,25 @@ Keep the **workers.dev URL** printed by `npm run doctor` with your infrastructur
 2. Record the current Worker URL and Cloudflare account. Save the Git remote URLs for your projects.
 3. If you must resume an existing job, transfer just its private `JOB_ID.json` record to the new host over a trusted channel. These records include the private task description and policy. They can authorize publication after collection. Protect their integrity and confidentiality. The default directory is `~/.config/prompt-relay`.
 
-## Set up the new host
+## Pair or replace a secondary host
+
+Keep a primary computer with Cloudflare deployment access. On a new secondary, clone the project at the same revision, run `./bootstrap.sh` and [install the launcher](README.md#install-the-host-launcher) with the intended Codex profile. No Cloudflare login is needed to issue and collect patches. Substitute the primary's real URL.
+
+```sh
+~/.local/bin/prompt-relay enroll https://prompt-relay-0123456789ab.example.workers.dev
+```
+
+This generates a private key locally. It prints only its SHA-256 digest. Repeating enrollment for that URL returns the same digest. Verify the digest came from the intended computer. On the primary, choose a unique label and register that digest.
+
+```sh
+~/.local/bin/prompt-relay setup --pair laptop=DIGEST
+```
+
+Run `~/.local/bin/prompt-relay doctor` on both computers and confirm the labels. Each host manages its own jobs. To replace the secondary, enroll on the fresh machine and pair using the **same label** to revoke the former key. That label retains access to its existing jobs. To retire it, run `~/.local/bin/prompt-relay setup --unpair laptop` on the primary. Avoid reusing the label for another owner. Pairing and unpairing redeploy the primary checkout. Ordinary `setup --update` preserves the list.
+
+## Replace the primary host
+
+A fresh primary replacement revokes **all** previous host keys. Repeat enrollment on trusted secondary hosts and pair their digests again. Do not run this procedure just to add a computer.
 
 Install Git, curl and Node 24.14+ or 26 with npm on Linux or macOS. Install GitHub CLI if you use draft PRs.
 
@@ -29,7 +47,7 @@ npm run doctor
 
 Replacement redeploys the same Worker with a **new issuer key**. The old issuer loses access after rollout. No old shell profile, login cache, SSH key, service, private path or relay key needs to be copied. An existing VM's return key remains valid for its original job until cancellation or expiry. If credentials were already provisioned on the new host, `./bootstrap.sh --deploy --replace URL` combines installation, checks and replacement.
 
-For each target repository, clone it to any convenient path and reauthenticate GitHub locally if needed. Verify Git identity and push access. Reissue any optional Cloudflare preview token for its dedicated staging Worker. For new jobs, use `--repo` with the new checkout path. For a transferred job record, put it in the new private state directory with mode 0600, then use `node bin/relay.js collect JOB_ID --repo /new/checkout` before its deadline. The original base commit must be present.
+[Install the launcher and agent guidance](README.md#install-the-host-launcher) for the new host. For each target repository, clone it to any convenient path and reauthenticate GitHub locally if needed. Verify Git identity and push access. Reissue any optional Cloudflare preview token for its dedicated staging Worker. For new jobs, use `--repo` with the new checkout path. For a transferred job record, put it in the new private state directory with mode 0600, then use `node bin/relay.js collect JOB_ID --repo /new/checkout` before its deadline. The original base commit must be present.
 
 Once verified, revoke obsolete provider sessions and remove unneeded local state from the old machine. Rotating the relay key does not revoke unrelated GitHub or Cloudflare sessions.
 

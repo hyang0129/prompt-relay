@@ -11,6 +11,10 @@ The trusted host owns publisher access and policy. The relay is trusted with sou
 
 Expiry checks run on requests. Alarms remove stored data separately. Data may persist in [Cloudflare recovery history](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) after logical deletion. The VM's files and original prompt can persist in [Cloud task state](https://learn.chatgpt.com/docs/environments/cloud-environments#vm-specifications). The host retains job metadata and collected patches until you remove them.
 
+## Multiple hosts
+
+Each secondary generates its own issuer key. Only its digest is shared with the primary during pairing. Authenticate the digest's origin before pairing. Every paired host can create jobs against the same Cloudflare account and consume its resources. The Worker scopes host operations to the issuing label. Jobs from before pairing support belong to the primary. Labels persist across key changes. A Cloudflare administrator who can redeploy the Worker controls this boundary. Revoking an issuer key does not invalidate previously issued tickets or VM return keys. Cancel jobs separately.
+
 ## Boundaries
 
 - Whoever obtains the prompt first can claim the source. Do not put tickets in links, bug reports, terminal recordings, telemetry or shared channels. A link preview cannot spend the ticket. Cancellation cannot retract already downloaded material.

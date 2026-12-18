@@ -116,3 +116,36 @@ it.each(["issued", "claimed", "submitted"])(
     ).toBeUndefined();
   },
 );
+
+it("isolates issuer authority while maintaining the prompt-only VM contract", async () => {
+  const peer = { Authorization: "Bearer " + "e".repeat(64) };
+  const j = job();
+  const who = await call("health", "GET", peer);
+  expect((await who.json()).owner).toBe("other");
+  expect(
+    (
+      await call("health", "GET", {
+        Authorization: "Bearer " + sha("e".repeat(64)),
+      })
+    ).status,
+  ).toBe(403);
+  const create = await call(
+    j.path,
+    "POST",
+    { ...peer, "X-Ticket-SHA256": sha(ticket) },
+    "peer snapshot",
+  );
+  expect(create.ok).toBe(true);
+  expect((await j.status()).status).toBe(403);
+  expect((await j.cancel()).status).toBe(403);
+  expect((await j.claim()).ok).toBe(true);
+  expect((await j.cancel()).status).toBe(403);
+  expect((await j.submit()).ok).toBe(true);
+  expect((await j.download()).status).toBe(403);
+  expect((await call(j.path + "/result", "GET", peer)).ok).toBe(true);
+  expect((await call(j.path, "DELETE", peer)).ok).toBe(true);
+  const p = job();
+  await p.issue();
+  expect((await call(p.path, "GET", peer)).status).toBe(403);
+  expect((await call(p.path, "DELETE", peer)).status).toBe(403);
+});

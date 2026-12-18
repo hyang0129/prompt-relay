@@ -16,6 +16,9 @@ export default defineConfig({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
         bindings: {
+          RELAY_PEERS:
+            "other=" +
+            createHash("sha256").update("e".repeat(64)).digest("hex"),
           ADMIN_SHA256: createHash("sha256")
             .update("a".repeat(64))
             .digest("hex"),

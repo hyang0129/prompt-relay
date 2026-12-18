@@ -76,12 +76,13 @@ async function health(cfg) {
   const info = await (await request(cfg, "health")).json();
   check(
     info.protocol === 1 && info.helper === hash(helper),
-    "Helper mismatch. Use the checkout matching the deployed version or run npm run setup -- --update.",
+    "Helper mismatch. Use the checkout matching the deployed version or update the primary installation.",
   );
+  return info;
 }
 export async function doctor() {
   const cfg = readConfig();
-  await health(cfg);
+  const { owner } = await health(cfg);
   const tools = ["git", "gh"].map(
     (tool) =>
       tool +
@@ -94,27 +95,88 @@ export async function doctor() {
   return (
     "Relay ready at " +
     cfg.url +
-    "\n" +
+    " (" +
+    (owner ?? "primary") +
+    ")\n" +
     tools.join(", ") +
     ". GitHub CLI is optional for patch-only work."
   );
 }
+const hosted =
+  /^https:\/\/(prompt-relay-[0-9a-f]{12})\.[a-z0-9-]+\.workers\.dev$/;
+const labelPattern = /^[a-z][a-z0-9-]{0,30}$/;
+
+export function enroll(url) {
+  check(hosted.test(url), "Use the exact HTTPS workers.dev relay origin.");
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  check(
+    !existsSync(join(home, "pending.json")),
+    "Finish the pending setup first.",
+  );
+  if (!existsSync(config)) {
+    writeFileSync(
+      config,
+      JSON.stringify({ url, key: rand(32), peer: true }) + "\n",
+      { flag: "wx", mode: 0o600 },
+    );
+  }
+  const current = readConfig();
+  check(
+    current.peer && current.url === url,
+    "Existing host configuration differs. Use a new PROMPT_RELAY_HOME.",
+  );
+  return hash(current.key);
+}
+
+function peerConfig(opts, current) {
+  check(!(opts.pair && opts.unpair), "Choose --pair or --unpair.");
+  const peers = new Map(Object.entries(current?.peers ?? {}));
+  if (opts.pair || opts.unpair) {
+    check(current && !current.peer, "Pair hosts on the primary installation.");
+    const [name, digest, ...rest] = (opts.pair || opts.unpair).split("=");
+    check(
+      labelPattern.test(name) && name !== "primary" && !rest.length,
+      "Invalid peer label.",
+    );
+    if (opts.pair) {
+      check(
+        /^[a-f0-9]{64}$/.test(digest) && digest !== hash(current.key),
+        "Use --pair name=SHA256 from the peer enrollment command.",
+      );
+      peers.set(name, digest);
+    } else {
+      check(digest === undefined && peers.has(name), "Unknown peer.");
+      peers.delete(name);
+    }
+  }
+  check(
+    peers.size <= 16 && new Set(peers.values()).size === peers.size,
+    "Use at most 16 distinct peers.",
+  );
+  return Object.fromEntries(peers);
+}
+
 export async function setup(opts) {
   check(!opts.update || !opts.replace, "Choose --update or --replace.");
   mkdirSync(home, { recursive: true, mode: 0o700 });
   chmodSync(home, 0o700);
   const current = existsSync(config) ? readConfig() : null;
-  if (current && !opts.update && !opts.replace) return doctor();
+  if (current && !opts.update && !opts.replace && !opts.pair && !opts.unpair)
+    return doctor();
+  check(!current?.peer, "Manage deployments on the primary host.");
+  const peers = peerConfig(opts, current);
+  const peerList =
+    Object.entries(peers)
+      .map(([label, digest]) => label + "=" + digest)
+      .join(",") || "none";
+
   check(!opts.update || current, "No configuration to update.");
   check(
     !opts.replace || !current,
     "Use a fresh PROMPT_RELAY_HOME to replace a machine.",
   );
   const expected = opts.replace || current?.url;
-  const match =
-    /^https:\/\/(prompt-relay-[0-9a-f]{12})\.[a-z0-9-]+\.workers\.dev$/.exec(
-      expected,
-    );
+  const match = hosted.exec(expected);
   if (expected)
     check(
       match,
@@ -124,9 +186,15 @@ export async function setup(opts) {
   const pending = join(home, "pending.json");
   const record = existsSync(pending)
     ? load(pending)
-    : { name, key: current?.key || rand(32), expected: expected || null };
+    : {
+        name,
+        key: current?.key || rand(32),
+        expected: expected || null,
+        peerList,
+      };
   check(
-    record.expected === (expected || null),
+    record.expected === (expected || null) &&
+      (record.peerList ?? "none") === peerList,
     "Finish the interrupted setup first. See README recovery instructions.",
   );
   save(pending, record);
@@ -142,6 +210,8 @@ export async function setup(opts) {
       "--no-autoconfig",
       "--var",
       "ADMIN_SHA256:" + hash(record.key),
+      "--var",
+      "RELAY_PEERS:" + peerList,
     ],
     {
       encoding: "utf8",
@@ -163,7 +233,7 @@ export async function setup(opts) {
     url && (!expected || expected === url),
     "Expected workers.dev URL missing or mismatched. Check the selected account before retrying.",
   );
-  const cfg = { url, key: record.key };
+  const cfg = { url, key: record.key, peers };
   for (let i = 0; ; i++) {
     try {
       await health(cfg);
@@ -277,7 +347,7 @@ export async function issue(opts) {
       " bytes | claim before " +
       new Date(result.until).toISOString(),
   );
-  return prompt(job, ticket);
+  return { id, instructions: prompt(job, ticket) };
 }
 
 function jobFor(id) {

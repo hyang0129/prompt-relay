@@ -32,7 +32,32 @@ Setup deploys one randomly named Worker with a SQLite-backed Durable Object bind
 
 Use a trusted personal machine. The local key and job records are kept under `~/.config/prompt-relay`. Set `PROMPT_RELAY_HOME` to use a different private directory outside source control. The Worker configuration receives a SHA-256 digest of the high-entropy issuer key. The host presents the key to the relay over TLS.
 
+## Install the host launcher
+
+The optional launcher records absolute paths to this trusted checkout, Node, and your chosen Codex CLI and profile. Sign in to the intended Codex Cloud account locally first. Use the appropriate CLI wrapper if a host enforces a network policy. Replace these example paths as needed.
+
+```sh
+node scripts/install-host.js --agents --codex "$(command -v codex)" --profile "$HOME/.codex"
+~/.local/bin/prompt-relay doctor
+```
+
+Run the installer again if paths change. Use `--state PATH` to pin a private relay directory or `--tmp PATH` for scratch space. Without `--codex` and `--profile`, the launcher supports manual prompt handoff. The optional `--agents` flag installs the [skill](skills/prompt-relay/SKILL.md) for Claude and Codex and adds a managed section to their global instructions and the selected profile's AGENTS.md. Check existing overrides and restart agent sessions to pick up changes.
+
+For a second computer, install the same revision there and use the [pairing steps](REPLACEMENT.md#pair-or-replace-a-secondary-host). Only the primary needs a Cloudflare login to manage the relay.
+
 ## Send a job
+
+To send directly to the configured Codex Cloud account, use the installed launcher. This requires a CLI supporting `codex exec --cloud --json`. Check the selected account and review the entire committed tree before sending.
+
+```sh
+~/.local/bin/prompt-relay cloud --repo ../my-project \
+  --allow src/ --allow test/ --task 'Fix the date formatting bug and add a regression test.' \
+  --checks 'Run npm ci and npm test.'
+```
+
+The launcher runs the CLI from an empty temporary directory and feeds the prompt via stdin. It suppresses raw events and checks the final reply for the relay receipt. Use the printed job ID to collect on the same host. If the CLI stops early, check job status before retrying. The prompt can still be retained in the Cloud account and the CLI's own records. Use the installed launcher for **all commands** when it sets a custom state directory.
+
+### Manual prompt handoff
 
 From this clone, point the launcher at any trusted local Git checkout. This example lets the VM change two directories and permits an optional draft PR.
 
