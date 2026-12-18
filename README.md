@@ -109,7 +109,7 @@ This [uploads the module](https://developers.cloudflare.com/api/workers/legacy/s
 | Setting | Default |
 | --- | --- |
 | Claim ticket | Five minutes, single use |
-| Submission | 45 minutes from claim, one nonempty patch |
+| Submission | two hours from claim, one nonempty patch |
 | Host collection and publication | 24 hours after submission |
 | Compressed source / patch | 32 MiB / 8 MiB |
 | Unsupported exports | Submodules, symlinks and detected Git LFS pointers |

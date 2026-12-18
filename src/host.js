@@ -281,7 +281,7 @@ export function prompt(job, ticket) {
     ticket,
     "TICKET",
     "~~~",
-    "Complete the task and checks. Never deploy or push. Stage only the intended changes including new files. Review the staged diff. From checkout/ run node --use-env-proxy ../task.mjs submit once. Report the receipt and checks. If there is no change, run node ../task.mjs forget and report why. If transport fails, retain the patch locally. The ticket expires after five minutes and the return window is 45 minutes from claim.",
+    "Complete the task and checks. Never deploy or push. Stage only the intended changes including new files. Review the staged diff. From checkout/ run node --use-env-proxy ../task.mjs submit once. Report the receipt and checks. If there is no change, run node ../task.mjs forget and report why. If transport fails, retain the patch locally. The ticket expires after five minutes and the return window is two hours from claim.",
   ].join("\n");
 }
 

@@ -5,6 +5,8 @@ const KiB = 1024,
   MiB = 1024 * KiB;
 const chunkSize = MiB;
 const minute = 60_000;
+// The return window from claim. The host prompt states the same figure (host.js).
+export const RETURN_MINUTES = 120;
 const isHash = (value) => /^[a-f0-9]{64}$/.test(value ?? "");
 const encoder = new TextEncoder();
 const headers = {
@@ -210,7 +212,7 @@ export class Job extends DurableObject {
       state: "claimed",
       owner: job.owner,
       key,
-      until: Date.now() + 45 * minute,
+      until: Date.now() + RETURN_MINUTES * minute,
     });
     return this.stream("source", job.parts);
   }

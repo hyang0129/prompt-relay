@@ -31,7 +31,16 @@ export async function runCloud(instructions, command, profile) {
     }
     const child = spawn(
       command,
-      ["exec", "--cloud", "--json", "--skip-git-repo-check", "-"],
+      [
+        "exec",
+        "--cloud",
+        "--json",
+        "--skip-git-repo-check",
+        ...(process.env.PROMPT_RELAY_MODEL
+          ? ["-m", process.env.PROMPT_RELAY_MODEL]
+          : []),
+        "-",
+      ],
       { cwd, env, stdio: ["pipe", "pipe", "ignore"] },
     );
     const exited = new Promise((resolve) => {

@@ -19,7 +19,7 @@ relay="$HOME/.local/bin/prompt-relay"
   --checks 'Run the project tests and report the results.'
 ```
 
-The launcher passes the private prompt to Codex Cloud via stdin. The VM uses shell tools without plugins or provider logins. Never log or display `issue` output, the ticket, raw Cloud events, or private state. For a manual prompt handoff use a private channel approved by the user. Claim within five minutes. Return one patch within 45 minutes of claim.
+The launcher passes the private prompt to Codex Cloud via stdin. The VM uses shell tools without plugins or provider logins. Never log or display `issue` output, the ticket, raw Cloud events, or private state. For a manual prompt handoff use a private channel approved by the user. Claim within five minutes. Return one patch within two hours of claim.
 
 5. Save the job ID and returned receipt. If interrupted, run `"$relay" status ID` before retrying. Run `"$relay" collect ID --wait` within 24 hours of submission. Compare the full SHA-256 with the task's receipt. Collection validates paths and base without editing the working tree. Review the patch and run tests in an isolated checkout without credentials. Stop on any mismatch.
 6. The default is patch only. For a user-authorized draft PR, include `--pr` at issue time, verify the destination and GitHub identity, then run `"$relay" pr ID --sha RECEIPT` after review. A staging [preview](https://github.com/hyang0129/prompt-relay#optional-staging-preview) needs a preassigned isolated Worker and separate authorization. Never give the VM provider credentials. Do not merge or deploy as part of collection.

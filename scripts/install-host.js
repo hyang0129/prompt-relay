@@ -22,6 +22,7 @@ const { values } = parseArgs({
     codex: { type: "string" },
     profile: { type: "string" },
     tmp: { type: "string" },
+    model: { type: "string" },
   },
 });
 const node =
@@ -55,6 +56,9 @@ for (const [flag, name] of Object.entries({
   if (values[flag])
     script.push("export " + name + "=" + quote(resolve(values[flag])));
 }
+// A Cloud model name, not a path: passed to codex exec -m.
+if (values.model)
+  script.push("export PROMPT_RELAY_MODEL=" + quote(values.model));
 script.push("export PATH=" + quote(bin + ":" + dirname(node)) + ':"$PATH"');
 script.push(
   "exec " + quote(node) + " " + quote(join(project, "bin/relay.js")) + ' "$@"',
