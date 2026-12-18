@@ -15,7 +15,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { project } from "../src/host.js";
-import { runCloud } from "../src/cloud.js";
+import { runCloud, verifyReport } from "../src/cloud.js";
 
 function temp(t) {
   const dir = mkdtempSync(join(tmpdir(), "relay's tests-"));
@@ -145,4 +145,24 @@ test("the launcher and harness install is idempotent and preserves shared instru
   writeFileSync(launcher, "custom launcher");
   assert.notEqual(install().status, 0);
   assert.equal(readFileSync(launcher, "utf8"), "custom launcher");
+});
+
+test("Cloud report validation requires a matching receipt and discloses only known error codes", () => {
+  const receipt = "b".repeat(64);
+  const submitted = { state: "submitted", receipt };
+  verifyReport(submitted, "Success: " + receipt);
+  assert.throws(() => verifyReport(submitted, "other"), /did not confirm/);
+  assert.throws(
+    () => verifyReport({ state: "submitted" }, "undefined"),
+    /did not confirm/,
+  );
+  assert.throws(
+    () => verifyReport({ state: "issued" }, "RELAY_NETWORK private"),
+    (err) =>
+      err.message.includes("NETWORK") && !err.message.includes("private"),
+  );
+  assert.throws(
+    () => verifyReport({ state: "claimed" }, "RELAY_private"),
+    (err) => !err.message.includes("private"),
+  );
 });

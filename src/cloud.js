@@ -66,15 +66,44 @@ export async function runCloud(instructions, command, profile) {
   }
 }
 
-export async function dispatch({ instructions, id }, command, profile) {
-  const answer = await runCloud(instructions, command, profile);
-  const state = JSON.parse(await inspect(id, "status"));
-  if (state.state !== "submitted")
-    throw Error("Cloud task ended without a patch. Job state: " + state.state);
-  if (!answer.includes(state.receipt))
+// Only show predefined failure codes. The untrusted response can repeat the ticket.
+const codes = [
+  "POLICY",
+  "NETWORK",
+  "TOOLING",
+  "CHECKSUM",
+  "CLAIM",
+  "CHECKS",
+  "NO_CHANGES",
+  "SUBMISSION",
+  "OTHER",
+];
+export function verifyReport(state, answer) {
+  if (state.state !== "submitted") {
+    const code = codes.find((value) => answer.includes("RELAY_" + value));
+    throw Error(
+      "Cloud task ended without a patch. Job state: " +
+        state.state +
+        (code ? ". Task reported: " + code : "") +
+        ". Check status and cancel before reissuing.",
+    );
+  }
+  if (!/^[a-f0-9]{64}$/.test(state.receipt) || !answer.includes(state.receipt))
     throw Error(
       "The Cloud reply did not confirm the stored receipt. Inspect the task before publishing.",
     );
+}
+
+export async function dispatch({ instructions, id }, command, profile) {
+  const answer = await runCloud(
+    instructions +
+      "\nReturn the entire SHA-256 receipt on success. If unable to submit, report the cause using one of these codes without any private data: " +
+      codes.map((value) => "RELAY_" + value).join(", "),
+    command,
+    profile,
+  );
+  const state = JSON.parse(await inspect(id, "status"));
+  verifyReport(state, answer);
   return JSON.stringify({
     id,
     receipt: state.receipt,
