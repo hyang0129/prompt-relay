@@ -47,6 +47,8 @@ For a second computer, install the same revision there and use the [pairing step
 
 ### Require Astra 6.3 with High reasoning
 
+For the already paired secondary host, use the [Homen setup guide](HOMEN.md) to preserve its network wrapper and relay state.
+
 Use a host with `tmux` and a Codex CLI that supports `exec --cloud --effort` and Cloud resume. The following uses a relay-only installation of the tested prerelease. Use the same trusted profile you signed in with. Keep model and reasoning overrides out of that profile when using the Cloud default.
 
 ```sh
