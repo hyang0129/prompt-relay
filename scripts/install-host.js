@@ -14,6 +14,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { agentFiles } from "./agents.js";
 import { project } from "../src/host.js";
+import { cloudRequirement } from "../src/cloud-status.js";
 
 const { values } = parseArgs({
   options: {
@@ -23,6 +24,7 @@ const { values } = parseArgs({
     profile: { type: "string" },
     tmp: { type: "string" },
     model: { type: "string" },
+    effort: { type: "string" },
   },
 });
 const node =
@@ -56,9 +58,12 @@ for (const [flag, name] of Object.entries({
   if (values[flag])
     script.push("export " + name + "=" + quote(resolve(values[flag])));
 }
-// A Cloud model name, not a path: passed to codex exec -m.
-if (values.model)
-  script.push("export PROMPT_RELAY_MODEL=" + quote(values.model));
+const target = cloudRequirement(values.model, values.effort);
+if (target) {
+  if (!values.codex) throw Error("Supply --codex and --profile with --model.");
+  script.push("export PROMPT_RELAY_MODEL=" + quote(target.model));
+  script.push("export PROMPT_RELAY_EFFORT=" + quote(target.effort));
+}
 script.push("export PATH=" + quote(bin + ":" + dirname(node)) + ':"$PATH"');
 script.push(
   "exec " + quote(node) + " " + quote(join(project, "bin/relay.js")) + ' "$@"',

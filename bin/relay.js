@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { dispatch } from "../src/cloud.js";
+import { cloudDoctor, dispatch } from "../src/cloud.js";
 import { parseArgs } from "node:util";
 import { readFileSync } from "node:fs";
 import {
@@ -65,18 +65,25 @@ async function main() {
   const [id] = positionals;
   if (action === "enroll") return enroll(id);
   if (action === "setup") return setup(values);
-  if (action === "doctor") return doctor();
+  const cmd = process.env.PROMPT_RELAY_CODEX,
+    profile = process.env.PROMPT_RELAY_CODEX_HOME;
+  if (action === "doctor") {
+    const ready = await doctor();
+    return cmd ||
+      process.env.PROMPT_RELAY_MODEL ||
+      process.env.PROMPT_RELAY_EFFORT
+      ? ready + "\n" + cloudDoctor(cmd, profile)
+      : ready;
+  }
   if (action === "issue" || action === "cloud") {
     if (values["task-file"])
       values.task = readFileSync(values["task-file"], "utf8");
-    const cmd = process.env.PROMPT_RELAY_CODEX,
-      profile = process.env.PROMPT_RELAY_CODEX_HOME;
     if (action === "cloud" && (!cmd || !profile))
       throw Error(
         "Set PROMPT_RELAY_CODEX and PROMPT_RELAY_CODEX_HOME to select a Cloud account before issuing a job.",
       );
-    const job = await issue(values);
-    return action === "cloud" ? dispatch(job, cmd, profile) : job.instructions;
+    if (action === "cloud") return dispatch(values, cmd, profile);
+    return (await issue(values)).instructions;
   }
   if (action === "collect") return collect(id, values);
   if (action === "pr" || action === "preview")
